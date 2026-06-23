@@ -1,11 +1,12 @@
-const router = require('express').Router()
+import express from "express";
+const router = express.Router();
 
-router.get('/:name', (req, res) => {
+router.get("/:name", (req, res) => {
   try {
-    const name = req.params.name
-    res.sendFile(`images/${name}`,{ root : './'})
+    const name = req.params.name;
+    res.sendFile(`images/${name}`, { root: "./" });
   } catch (err) {
-    res.status(500).json(err.message)
+    res.status(500).json(err.message);
   }
-})
-module.exports = router
+});
+export default router;
