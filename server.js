@@ -9,24 +9,7 @@ require('dotenv').config()
 const app = express()
 const port = 4040
 
-try {
-  mongoose.connect(
-    process.env.BLOGDB_CONNECTION_URL,
-    {
-      useNewUrlParser: true,
-      useUnifiedTopology: true,
-    },
-    () => {
-      console.log('connected to mongoose')
-    }
-  )
-}
-catch (err) {
-  console.log("could not connect");
-}
-const dbConnection = mongoose.connection;
-dbConnection.on("error", (err) => console.log(`Connection error ${err}`));
-dbConnection.once("open", () => console.log("Connected to DB!"));
+app.use(express.json())
 app.use(
   cors({
     origin: '*',
@@ -37,6 +20,12 @@ app.use('/blogs', blogsRouter)
 app.use('/blog', blogRouter)
 app.use('/image', imageRouter)
 
-app.listen(port, () => {
-  console.log(`Server is listening at http://localhost:${port} `)
-})
+if (require.main === module) {
+  mongoose.connect(process.env.BLOGDB_CONNECTION_URL)
+    .then(() => app.listen(port, () => console.log(`Listening on ${port}`)))
+    .catch(() => {
+      console.error('Could not connect to MongoDB')
+      process.exitCode = 1
+    })
+}
+module.exports = app

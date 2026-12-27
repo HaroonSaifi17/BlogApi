@@ -2,41 +2,37 @@ const router = require('express').Router()
 const fs = require('fs')
 const Blog = require('../model/blog')
 const multer = require('multer')
-const storage = multer.diskStorage({
-  destination: function(req, file, cb) {
-    cb(null, './images')
+const { randomUUID } = require('node:crypto')
+const path = require('node:path')
+const types = new Map([['image/png', '.png'], ['image/jpeg', '.jpg'], ['image/webp', '.webp']])
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: path.join(__dirname, '../images'),
+    filename(req, file, cb) {
+      cb(null, randomUUID() + types.get(file.mimetype))
+    },
+  }),
+  fileFilter(req, file, cb) {
+    cb(null, types.has(file.mimetype))
   },
-  filename: function(req, file, cb) {
-    let date = new Date().toLocaleDateString("en-CA")
-    const uniqueName = date + '-' + req.body.title.slice(0, 5) + '-' + count + file.originalname.slice(-4);
-    count++;
-    uniquename.push(uniqueName)
-    cb(null, uniqueName)
-  }
+  limits: { fileSize: 5 * 1024 * 1024 },
 })
-const upload = multer({ storage: storage })
-
-let uniquename = []
-let count = 0
 
 router.post('/add', upload.array('images', 5), async (req, res) => {
+  const images = req.files?.map(file => file.filename) || []
   try {
-    console.log(uniquename)
     const blog = new Blog({
       title: req.body.title,
-      thumbail: uniquename[0],
       discription: req.body.description,
       date: new Date().toLocaleString(),
       markdown: req.body.markdown,
       genre: req.body.genre,
-      images: uniquename
+      images
     })
     await Blog.create(blog)
-    uniquename = []
-    count = 0
     res.status(200).end()
   } catch (err) {
-    res.status(500).json(err.message)
+    res.sendStatus(500)
   }
 })
 router.get('/:id', async (req, res) => {
@@ -45,31 +41,36 @@ router.get('/:id', async (req, res) => {
     const blog = await Blog.find({ _id: id })
     res.status(200).json(blog)
   } catch (err) {
-    res.status(500).json(err.message)
+    res.sendStatus(500)
   }
 })
 router.delete('/delete/:id', async (req, res) => {
   try {
     const id = req.params.id
-    const imageName = await Blog.find({ '_id': id }).select('images')
-    imageName[0].images.forEach((image) => {
-      fs.unlink(`./images/${image}`, (err) => {
-        if (err) console.log(err)
-      })
-    });
-    await Blog.remove({ '_id': id })
+    const blog = await Blog.findByIdAndDelete(id)
+    if (!blog) return res.sendStatus(404)
+    for (const image of blog.images) {
+      if (path.basename(image) !== image || image === '..') continue
+      fs.unlink(path.join(__dirname, '../images', image), () => {})
+    }
     res.status(200).end()
   } catch (err) {
-    res.status(500).json(err.message)
+    res.sendStatus(500)
   }
 })
 router.put('/update/:id', async (req, res) => {
   try {
     const id = req.params.id
-    await Blog.update({ '_id': id }, req.body)
+    const updates = {}
+    for (const field of ['title', 'discription', 'genre', 'markdown']) {
+      if (Object.hasOwn(req.body, field)) updates[field] = req.body[field]
+    }
+    if (typeof req.body.description === 'string') updates.discription = req.body.description
+    const blog = await Blog.findByIdAndUpdate(id, { $set: updates }, { runValidators: true })
+    if (!blog) return res.sendStatus(404)
     res.status(200).end()
   } catch (err) {
-    res.status(500).json(err.message)
+    res.sendStatus(500)
   }
 })
 module.exports = router

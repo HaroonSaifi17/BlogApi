@@ -3,10 +3,10 @@ const Blog = require('../model/blog')
 
 router.get('/', async (req, res) => {
   try {
-    const page = parseInt(req.query.page) - 1 || 0
-    const limit = parseInt(req.query.limit) || 5
-    const search = req.query.search || ''
-    let sort = parseInt(req.query.sort) || -1
+    const page = Math.max(0, (parseInt(req.query.page) || 1) - 1)
+    const limit = Math.min(100, Math.max(1, parseInt(req.query.limit) || 5))
+    const search = String(req.query.search || '').slice(0, 100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    let sort = req.query.sort === "1" ? 1 : -1
     let genre = req.query.genre || 'All'
     let pageno=[1]
     const genreOptions = [
@@ -32,7 +32,7 @@ router.get('/', async (req, res) => {
       .sort({ date: sort })
       .skip(page * limit)
       .limit(limit)
-      .select('title description date genre images')
+      .select('title discription date genre images')
 
     const total = await Blog.countDocuments({
       genre: { $in: [...genre] },
